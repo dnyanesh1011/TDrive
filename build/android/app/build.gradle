@@ -14,6 +14,9 @@ android {
         applicationId "com.jeetraj.tdrive"
         minSdk 21
         targetSdk 35
+        if (project.hasProperty('headlessPoc')) {
+            testInstrumentationRunner 'com.wails.app.HeadlessProbe'
+        }
         versionCode Integer.parseInt(System.getenv("ANDROID_VERSION_CODE") ?: "1")
         versionName System.getenv("ANDROID_VERSION_NAME") ?: "1.0"
 
@@ -56,6 +59,9 @@ android {
         }
         debug {
             debuggable true
+            if (project.hasProperty('headlessPoc')) {
+                applicationIdSuffix '.headlessprobe'
+            }
         }
     }
 

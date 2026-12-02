@@ -163,3 +163,11 @@ Run these commands from the repository root unless another directory is shown.
   Compilation, browser mocks and simulators do not prove physical-device behavior.
 - Keep verification results in the work summary. PR bodies follow the separate
   format in `CONTRIBUTING.md`, which omits testing details unless requested.
+
+## Digital Vault Sync work
+
+- Read only task-relevant documentation and source files.
+- Prefer targeted symbol searches to repository-wide scans.
+- Reuse existing TDrive infrastructure.
+- Avoid repeated analysis, unnecessary refactoring and verbose responses.
+- Run focused tests and report only results you verified.
