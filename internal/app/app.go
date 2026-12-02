@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -11,7 +10,6 @@ import (
 	"sync/atomic"
 
 	"TDrive/backend"
-	"TDrive/backend/applog"
 	"TDrive/backend/core"
 	"TDrive/backend/datadir"
 	"TDrive/backend/galleryimage"
@@ -36,16 +34,18 @@ type App struct {
 	// for the life of the app and is cancelled right before shutdown; engine
 	// and service calls thread it through for cancellation, not for reaching
 	// the webview (that goes through wails below).
-	ctx context.Context
+	ctx           context.Context
+	backendCancel context.CancelFunc
 	// wails is the running application handle, set once main() has created
 	// it. Dialogs, events, the browser opener and Quit all go through it.
-	wails           *application.App
-	engine          *core.Engine
-	authReady       atomic.Bool
-	Client          *telegram.Client
-	backendLock     *processlock.Lock
-	galleryImagesMu sync.Mutex
-	galleryImages   *galleryimage.Server
+	wails              *application.App
+	engine             *core.Engine
+	authReady          atomic.Bool
+	Client             *telegram.Client
+	backendRuntime     *core.Runtime
+	backendLifecycleMu sync.Mutex
+	galleryImagesMu    sync.Mutex
+	galleryImages      *galleryimage.Server
 	// backendStartupDone publishes construction to bridge calls, including calls
 	// dispatched before ServiceStartup begins. Closing it also publishes engine
 	// and ctx; backendStartupMu protects completion errors and shutdown state.
@@ -77,6 +77,7 @@ type App struct {
 	// only thing that ever destroys trashed bytes without the user asking, so
 	// it is owned here and stopped with the rest of the process.
 	trashSweepStop chan struct{}
+	trashSweepDone chan struct{}
 
 	// fileDropEnabled tracks whether the native OS file-drop handler is
 	// registered. The frontend toggles it off during an internal drag-to-move so
@@ -98,7 +99,6 @@ type App struct {
 	photoBackupMu          sync.Mutex
 	photoBackupDiscoveryMu sync.Mutex
 	photoBackup            *photobackup.Engine
-	photoBackupDB          *sql.DB
 	photoBackupCancel      context.CancelFunc
 	photoBackupDone        chan struct{}
 	photoBackupRunID       uint64
@@ -788,11 +788,19 @@ func (a *App) createFolder(foldername string, parentID string, channelID int64) 
 // ServiceShutdown runs on app exit. Tear down the shared Telegram connection
 // so the background Run scope's goroutine exits cleanly.
 func (a *App) ServiceShutdown() error {
+	a.backendLifecycleMu.Lock()
+	defer a.backendLifecycleMu.Unlock()
 	a.encryption.cancelBiometricAttempt()
 	a.backendStartupMu.Lock()
 	a.backendStopped = true
 	a.backendStartupMu.Unlock()
 	a.finishBackendStartup(context.Canceled)
+	if a.backendCancel != nil {
+		a.backendCancel()
+	}
+	if a.backendRuntime != nil {
+		a.backendRuntime.StopConsumers()
+	}
 	if a.drives != nil {
 		a.drives.sourceCopies.suspend()
 	}
@@ -805,15 +813,12 @@ func (a *App) ServiceShutdown() error {
 	a.media.closeAllNativeMedia()
 	a.closeGalleryImages()
 	a.closePhotoBackup()
-	if a.engine != nil {
-		a.engine.Close()
-	}
-	applog.Close()
-	if a.backendLock != nil {
-		if err := a.backendLock.Release(); err != nil {
-			fmt.Printf("Warning: backend lock release failed: %v\n", err)
+	if a.backendRuntime != nil {
+		if err := a.backendRuntime.Close(); err != nil {
+			fmt.Printf("Warning: backend shutdown failed: %v\n", err)
 		}
-		a.backendLock = nil
+	} else if a.engine != nil {
+		a.engine.Close()
 	}
 	return nil
 }
@@ -838,7 +843,26 @@ func (a *App) fileDropAllowed() bool {
 }
 
 func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOptions) error {
-	a.ctx = ctx
+	a.backendLifecycleMu.Lock()
+	err := a.startBackend(ctx)
+	a.backendLifecycleMu.Unlock()
+	if err != nil {
+		a.quit()
+	}
+	return nil
+}
+
+func (a *App) startBackend(ctx context.Context) error {
+	a.backendStartupMu.Lock()
+	stopped, complete, startupErr := a.backendStopped, a.backendStartupComplete, a.backendStartupErr
+	a.backendStartupMu.Unlock()
+	if stopped {
+		return context.Canceled
+	}
+	if complete {
+		return startupErr
+	}
+	a.ctx, a.backendCancel = context.WithCancel(ctx)
 
 	// Android's home dir is /sdcard when HOME is unset, so os.UserConfigDir /
 	// os.UserCacheDir land on shared external storage; point both at the
@@ -854,19 +878,24 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 		}
 	}
 
-	lock, err := processlock.Acquire("gui")
+	owner, err := core.OpenRuntime(a.ctx, "gui", core.Config{
+		Events: runtimeEventSink{app: a},
+		Warnf: func(format string, args ...any) {
+			fmt.Printf(format, args...)
+		},
+		Thumbs: newThumbnailCache(),
+	})
 	if err != nil {
-		a.finishBackendStartup(fmt.Errorf("acquire backend lock: %w", err))
+		a.backendCancel()
+		a.finishBackendStartup(err)
 		if errors.Is(err, processlock.ErrAlreadyRunning) {
 			fmt.Printf("TDrive backend is already running: %v\n", err)
 		} else {
-			fmt.Printf("Warning: Failed to acquire backend lock: %v\n", err)
+			fmt.Printf("Warning: Failed to initialize TDrive backend: %v\n", err)
 		}
-		a.quit()
-		return nil
+		return err
 	}
-	a.backendLock = lock
-	applog.Init()
+	a.backendRuntime = owner
 	a.updates.initUpdater()
 
 	// Native file drop: hand the dropped absolute paths to the frontend, which
@@ -875,26 +904,8 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	// handler once against the window; this just turns forwarding on.
 	a.SetFileDropEnabled(true)
 
-	engine, err := core.New(ctx, core.Config{
-		Events: runtimeEventSink{app: a},
-		Warnf: func(format string, args ...any) {
-			fmt.Printf(format, args...)
-		},
-		Thumbs: newThumbnailCache(),
-	})
-	if err != nil {
-		a.finishBackendStartup(fmt.Errorf("initialize backend: %w", err))
-		fmt.Printf("Warning: Failed to init TDrive backend: %v\n", err)
-		applog.Close()
-		if releaseErr := a.backendLock.Release(); releaseErr != nil {
-			fmt.Printf("Warning: backend lock release failed: %v\n", releaseErr)
-		}
-		a.backendLock = nil
-		a.quit()
-		return nil
-	}
-	a.engine = engine
-	a.Client = engine.RawClient()
+	a.engine = owner.Engine
+	a.Client = owner.Engine.RawClient()
 	if application.System.IsMobile() {
 		a.sweepUnreferencedUploadSources()
 	}

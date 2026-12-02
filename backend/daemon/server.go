@@ -38,10 +38,8 @@
 package daemon
 
 import (
-	"TDrive/backend/applog"
 	"TDrive/backend/core"
 	"TDrive/backend/mountlifecycle"
-	"TDrive/backend/processlock"
 	"context"
 	"errors"
 	"fmt"
@@ -65,7 +63,6 @@ type ServerConfig struct {
 
 type Server struct {
 	engine *core.Engine
-	lock   *processlock.Lock
 	// mountMu only protects lazy controller construction. The controller owns
 	// its own lifecycle state and never takes the daemon-wide write lock.
 	mountMu         sync.Mutex
@@ -125,27 +122,19 @@ func Run(ctx context.Context, cfg ServerConfig) error {
 		cfg.CoreConfig.Events = multiEventSink{s, cfg.CoreConfig.Events}
 	}
 
-	lock, err := processlock.Acquire("daemon")
+	owner, err := core.OpenRuntime(runCtx, "daemon", cfg.CoreConfig)
 	if err != nil {
 		return err
 	}
-	s.lock = lock
+	s.engine = owner.Engine
 	defer func() {
-		if err := s.lock.Release(); err != nil {
-			s.warnf("daemon: release lock: %v\n", err)
+		if err := owner.Close(); err != nil {
+			s.warnf("daemon: close backend: %v\n", err)
 		}
 	}()
-	applog.Init()
-	defer applog.Close()
-
-	engine, err := core.New(runCtx, cfg.CoreConfig)
-	if err != nil {
-		return err
-	}
-	s.engine = engine
-	defer s.engine.Close()
 	defer s.wg.Wait()
 	defer func() {
+		cancel()
 		stopCtx, stopCancel := context.WithTimeout(context.Background(), daemonMountShutdownTimeout)
 		defer stopCancel()
 		if err := s.stopMountServer(stopCtx); err != nil {

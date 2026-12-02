@@ -32,6 +32,9 @@ func (a *App) Logout(mode string) error {
 	if m != auth.LogoutSoft && m != auth.LogoutFull {
 		return fmt.Errorf("logout: unknown mode %q", mode)
 	}
+	if a.backendRuntime != nil {
+		a.backendRuntime.StopConsumers()
+	}
 	a.closePhotoBackup()
 	var resumeCopies func()
 	if a.drives != nil {

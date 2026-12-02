@@ -60,9 +60,8 @@ func (a *App) startAuthenticatedWork() {
 		a.backendStartupMu.Unlock()
 		return
 	}
-	engine := a.engine
+	a.engine.ResumeLiveSync()
 	a.backendStartupMu.Unlock()
-	engine.ResumeLiveSync()
 	if runtime.GOOS != "ios" && runtime.GOOS != "android" {
 		go func() { _ = a.startPhotoBackup() }()
 	}

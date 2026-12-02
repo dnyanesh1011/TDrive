@@ -26,8 +26,9 @@ flowchart TD
     Events --> CLI
 ```
 
-GUI and daemon are alternative backend owners. Both acquire the same
-[`processlock`](../../backend/processlock) before using account state. The GUI
+GUI and daemon are alternative hosts for [`core.Runtime`](../../backend/core/runtime.go).
+The runtime acquires [`processlock`](../../backend/processlock) before
+constructing the engine or opening account storage. The GUI
 quits if acquisition fails; daemon startup returns the error. A feature must use
 the owner's engine instead of constructing another connection and service graph.
 Backend ownership uses an OS-held exclusive lock on the persistent
@@ -40,8 +41,11 @@ app-private, so a PID this process cannot signal belongs to another UID and does
 not block startup. Desktop legacy records with live PIDs require their older
 owner to exit before migration.
 
-Photo backup belongs to the GUI application lifecycle and is assembled outside
-`core.Engine`; sharing the engine does not make the daemon a backup scheduler.
+The GUI still schedules photo backup. It uses the runtime-owned ledger and
+takes an exclusive backup lease for each run. A future in-process host can
+use the same runtime with a cancellable lease. On logout and shutdown the
+GUI stops lease admission and drains active consumers. Shutdown releases
+storage and the process lock after the hosts finish their own cleanup.
 
 The default Telegram adapter installs live-update handling. Injecting a custom
 connect function or a prebuilt adapter bypasses that installation, so tests and

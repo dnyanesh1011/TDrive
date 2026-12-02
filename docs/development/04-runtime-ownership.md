@@ -1,6 +1,14 @@
 # Shared runtime ownership
 
-## Existing ownership boundary
+The first production boundary now lives in [core.Runtime](../../backend/core/runtime.go).
+The GUI and daemon use it for process ownership. The GUI shares the runtime's
+ledger and acquires an exclusive backup lease. `OpenRuntime` is for the owning
+host. Use `Acquire` or `BeginBackup` with an existing runtime for in-process
+work, then release after the work has joined. Cancellation alone does not
+release a lease. `Close` drains leases and releases resources and the process
+guard. The native headless host and headless-first UI attachment remain proposed.
+
+## Ownership before this milestone
 
 [App.ServiceStartup](../../internal/app/app.go#L840) and [daemon.Run](../../backend/daemon/server.go#L106) acquire a [process lock](../../backend/processlock/lock.go#L43) before opening the backend. core.Engine uses package-level [backend.DB](../../backend/storage_sqlite.go#L15) and shared auth paths. The lock arbitrates across processes. Each SQLite handle has a single connection. The app manages the separate backup handle and subscription/worker lifecycle. The current Engine.Close stops runtime services and clears encryption state, while the GUI closes the backup ledger separately. Engine.Close does not close the package-global projection handle. A reusable owner must close and clear that handle explicitly before releasing the process lock. See [ServiceShutdown](../../internal/app/app.go#L790), [Engine.Close](../../backend/core/engine.go#L336) and [closePhotoBackup](../../internal/app/photo_backup.go#L684) before extracting it.
 

@@ -61,11 +61,28 @@ runtime verification on a physical OnePlus 15R.
 - Scope remains synthetic. Live MediaStore, real uploads, vault access and
   scheduler integration were outside this validation.
 
+## Shared runtime ownership
+
+- Branch: `feature/shared-runtime-ownership` from the accepted PoC checkpoint
+  `bd41320bf1dd0b1fbfe0e4ce8376d5293da74249`.
+- GUI and daemon each enter through `core.OpenRuntime`. The first host takes
+  the existing cross-process guard before opening the projection or constructing
+  Telegram clients. In-process consumers attach to the existing owner.
+- The runtime owns one lazily opened backup ledger and admits one backup cycle
+  at a time. Shutdown and logout stop admission and drain consumer leases.
+  Shutdown closes the engine and storage before releasing the process guard.
+- WSL focused suites passed for core, process locking (including subprocess
+  tests), daemon, backup ledger, app lifecycle and file transfer. The new
+  runtime tests passed three runs with Go's race detector.
+- A headless production host has yet to be wired to the owner. Application
+  Context bootstrap, UI attachment to a cold headless owner, native media grants,
+  vault access and real upload reconciliation remain follow-on work.
+
 ## Next action
 
-Development is paused after device validation. If the probe is revisited,
-rerun the verified instrumentation on the isolated APKs. For a fresh setup,
-use Windows ADB and the APK paths under the PoC checkout above:
+Validate the production foreground lifecycle on Android before connecting a
+synthetic native consumer to the shared owner. For repeat verification of the
+unchanged PoC, use Windows ADB and the isolated APK paths above:
 
     adb install -r build/android/app/build/outputs/apk/debug/app-debug.apk
     adb install -r -t build/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk

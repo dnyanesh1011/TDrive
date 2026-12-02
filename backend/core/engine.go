@@ -160,7 +160,7 @@ type Engine struct {
 // New initializes storage, Telegram adapters, and all service dependencies.
 // It deliberately preserves the existing GUI startup side effects: schema
 // creation, saved personal-drive migration, and lazy Telegram connection.
-func New(ctx context.Context, cfg Config) (*Engine, error) {
+func New(ctx context.Context, cfg Config) (_ *Engine, resultErr error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -188,6 +188,11 @@ func New(ctx context.Context, cfg Config) (*Engine, error) {
 		maxUploads: cfg.MaxConcurrentUploads,
 		policySync: cfg.EncryptionPolicyRefresh,
 	}
+	defer func() {
+		if resultErr != nil {
+			e.Close()
+		}
+	}()
 	var liveActivity *livesync.TelegramActivity
 	if e.tg == nil {
 		if usingDefaultConnect {
