@@ -4,8 +4,8 @@
 
 Android ARM64 baseline validation passed in the existing Ubuntu 24.04.3
 x86-64 WSL 2 distribution at commit ae98157108329b9b03a5f8754d3af3b20c21471b.
-The [synthetic headless proof of concept](05-headless-poc-plan.md) is built.
-Android runtime verification is pending.
+The [synthetic headless proof of concept](05-headless-poc-plan.md) passed
+runtime verification on a physical OnePlus 15R.
 
 - WSL enumeration failed inside Codex with Wsl/E_ACCESSDENIED and succeeded
   outside the sandbox. No WSL reinstall, distro removal or security change.
@@ -44,16 +44,28 @@ Android runtime verification is pending.
   - build/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 - App APK SHA-256: 3d4705866bf39ca5e16b535d9fe31c5f22e3c8c348fe76f8ec44b4d5b5ba2e51.
   Instrumentation APK SHA-256: bd7a941d58b9bc34b6d7bafdf724807ac51c9416308e79727e0079baf0b172da.
-- WSL ADB reported no devices. Windows ADB 37.0.3 detected the connected phone
-  as unauthorized. Both APK checksums matched. No APK was installed, and cold
-  JNI initialization and Activity-free execution are unverified.
+- Windows ADB 37.0.3 verified the OnePlus 15R (CPH2767, arm64-v8a, API 37)
+  and both APK checksums. The first install failed Android package verification.
+  Both isolated packages installed successfully on retry.
+- Instrumentation passed with result code -1 in separate processes for
+  `all` (14873), `prepare` (14927), `reopen` (14978) and a second cold
+  `all` run (15914). The repeat logged a fresh process at 11:12:35.134,
+  a successful libwails.so load at 11:12:35.337, and instrumentation exit at
+  11:12:35.363. There were zero probe Activity lifecycle events and no bridge
+  or WebView initialization markers in that process. A launcher Activity
+  event after the first runs was outside their instrumentation lifetimes.
+- Device checks passed for cancellation before fake send, one synthetic
+  completion, persisted deduplication across process starts, and recovery
+  of a seeded interrupted job. The isolated cache had zero probe fixtures
+  after cleanup. Concurrent entry was exercised by host Go tests only.
+- Scope remains synthetic. Live MediaStore, real uploads, vault access and
+  scheduler integration were outside this validation.
 
 ## Next action
 
-The OnePlus 15R installation is approved. Unlock the phone and accept its USB
-debugging prompt. Confirm Windows ADB reports `device`, ARM64 and API 26 or
-higher. Use the APK paths under the PoC checkout above, then install only
-those two packages and run instrumentation without launching the app:
+Development is paused after device validation. If the probe is revisited,
+rerun the verified instrumentation on the isolated APKs. For a fresh setup,
+use Windows ADB and the APK paths under the PoC checkout above:
 
     adb install -r build/android/app/build/outputs/apk/debug/app-debug.apk
     adb install -r -t build/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
