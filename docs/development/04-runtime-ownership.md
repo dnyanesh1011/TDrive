@@ -8,6 +8,34 @@ work, then release after the work has joined. Cancellation alone does not
 release a lease. `Close` drains leases and releases resources and the process
 guard. The native headless host and headless-first UI attachment remain proposed.
 
+## Production Android lifecycle boundary
+
+The pinned Wails v3.0.0-beta.22 Android JNI entry replaces its process-global
+Java bridge reference and starts the registered Go main again on every
+`nativeInit`. It has no detach operation for that JNI reference. Go
+`application.New` returns the existing singleton and a second `App.Run`
+fails. Android `nativeShutdown` calls `App.Quit`, whose Android destroy
+implementation is empty. TDrive's `ServiceShutdown` is terminal for the
+registered App service instance.
+
+The required production contract is a process-scoped frontend host and
+restartable backend attachment underneath it. Each Activity attachment needs
+its own generation and cancellable bridge calls. A stale detach can revoke
+only its own generation. A worker lease must survive Activity detachment.
+After the final UI/worker lease is gone, drain calls and jobs before closing
+the engine and releasing the process guard. Reattachment after an idle close
+requires a fresh runtime behind the same registered service surface.
+Logout must stop admission and drain workers before account cleanup. On
+process death, the OS releases the process guard and the next owner recovers
+durable ledger state.
+
+The pinned bridge cannot meet that contract through Activity hooks alone.
+Adding a main-once guard would still leave stale JNI references and a terminal
+Go service instance after shutdown. The next implementation needs a supported
+bridge rebind/detach change and a restartable service boundary that drains
+in-flight Wails calls. The existing opt-in probe continues to exercise explicit
+shutdown without changing production Activity behavior.
+
 ## Ownership before this milestone
 
 [App.ServiceStartup](../../internal/app/app.go#L840) and [daemon.Run](../../backend/daemon/server.go#L106) acquire a [process lock](../../backend/processlock/lock.go#L43) before opening the backend. core.Engine uses package-level [backend.DB](../../backend/storage_sqlite.go#L15) and shared auth paths. The lock arbitrates across processes. Each SQLite handle has a single connection. The app manages the separate backup handle and subscription/worker lifecycle. The current Engine.Close stops runtime services and clears encryption state, while the GUI closes the backup ledger separately. Engine.Close does not close the package-global projection handle. A reusable owner must close and clear that handle explicitly before releasing the process lock. See [ServiceShutdown](../../internal/app/app.go#L790), [Engine.Close](../../backend/core/engine.go#L336) and [closePhotoBackup](../../internal/app/photo_backup.go#L684) before extracting it.

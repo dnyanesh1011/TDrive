@@ -99,7 +99,26 @@ runtime verification on a physical OnePlus 15R.
   finish alone. The probe invokes the service hook explicitly through test-only
   JNI. Production Activity behavior stayed unchanged.
 
+## Android 16 KiB build and lifecycle status
+
+- OnePlus 15R reports 4096-byte pages. The original NDK r26d-linked ARM64
+  ELF had 0x1000 LOAD alignment. Its APK compressed the native library.
+- The Android task now supplies lld's 16 KiB maximum and common page sizes.
+  AGP 8.7 stores native libraries uncompressed. No dependency pins changed.
+- The signed release and offline probe APKs contain only the expected ARM64
+  libwails.so. All four packaged LOAD segments report 0x4000. Native data
+  offsets 3964928 (release) and 5111808 (probe) are divisible by 16384.
+- Focused WSL tests passed. The aligned probe passed OnePlus foreground-first
+  (9555), headless-first (9947), explicit shutdown/reacquisition, and recovery
+  (10318) after deliberate death with a claimed job (10207). Fixture cleanup
+  passed. Execution on a 16 KiB device or emulator is still unverified.
+- Activity replacement in the aligned offline app created a second Activity
+  in the same task, then PID 10730 died at 11:49:30.570. No production
+  lifecycle hooks were changed. See the [pinned Wails blocker and proposed
+  lifecycle contract](04-runtime-ownership.md#production-android-lifecycle-boundary).
+
 ## Next action
 
-Define the production Android host's Activity attachment and process-lifetime
-ownership policy before wiring a native scheduler or real media access.
+Approve a Wails bridge rebind/detach strategy and a restartable Go service
+boundary before implementing idle runtime release and Activity reattachment.
+Verify the aligned APK separately on a 16 KiB Android target.
