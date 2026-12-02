@@ -78,21 +78,28 @@ runtime verification on a physical OnePlus 15R.
   Context bootstrap, UI attachment to a cold headless owner, native media grants,
   vault access and real upload reconciliation remain follow-on work.
 
+## Android runtime validation
+
+- Ownership checkpoint: 4eb85290b44d5ce5954fa2b3602d3d3a4fbd593d.
+- Ordinary ARM64 build and focused core, process-lock, daemon, photo-backup,
+  PoC and app lifecycle tests passed in WSL. Verified both signed probe APKs
+  under ~/tdrive-tools/runtime-android-validation/build/android/app/build/outputs/apk.
+  The isolated com.jeetraj.tdrive.runtimeprobe app has no Internet permission.
+- OnePlus 15R ARM64/API 37: foreground-first (31506) and headless-first (31744)
+  both rendered onboarding in the actual MainActivity/WebView while using
+  fake dependencies. JNI verified one projection, ledger and client initializer,
+  rejected concurrent owner and backup attempts, and checked cancellation
+  retained the backup lease until release. The real ServiceShutdown then
+  released ownership, which JNI reacquired.
+- Logcat recorded Wails bridge and page startup in both foreground phases.
+  At 11:38:46.241, PID 31967 was deliberately killed with a durable uploading
+  claim. PID 32019 reopened the guard and ledger, observed the uploading row,
+  recovered it as paused without a send, and removed the isolated fixture.
+- The pinned Wails Android Quit path did not run service shutdown on Activity
+  finish alone. The probe invokes the service hook explicitly through test-only
+  JNI. Production Activity behavior stayed unchanged.
+
 ## Next action
 
-Validate the production foreground lifecycle on Android before connecting a
-synthetic native consumer to the shared owner. For repeat verification of the
-unchanged PoC, use Windows ADB and the isolated APK paths above:
-
-    adb install -r build/android/app/build/outputs/apk/debug/app-debug.apk
-    adb install -r -t build/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-    adb shell am instrument -w -r com.jeetraj.tdrive.headlessprobe.test/com.wails.app.HeadlessProbe
-
-Expect a passing stream result and the process ID. To test persistence across
-process starts, run with the arguments below and confirm different process IDs
-and passing results. Force-stop only the isolated probe package between calls.
-The reopen phase removes the fixture.
-
-    adb shell am instrument -w -r -e phase prepare -e fixture cold1 com.jeetraj.tdrive.headlessprobe.test/com.wails.app.HeadlessProbe
-    adb shell am force-stop com.jeetraj.tdrive.headlessprobe
-    adb shell am instrument -w -r -e phase reopen -e fixture cold1 com.jeetraj.tdrive.headlessprobe.test/com.wails.app.HeadlessProbe
+Define the production Android host's Activity attachment and process-lifetime
+ownership policy before wiring a native scheduler or real media access.

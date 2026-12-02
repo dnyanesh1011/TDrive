@@ -20,6 +20,7 @@ import "C"
 
 import (
 	"context"
+	"strings"
 	"time"
 	"unsafe"
 
@@ -42,7 +43,12 @@ func Java_com_wails_app_HeadlessProbe_nativeRun(env *C.JNIEnv, _ C.jclass, direc
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if err := headlesspoc.Run(ctx, C.GoString(path), C.GoString(phase)); err != nil {
+	dir, operation := C.GoString(path), C.GoString(phase)
+	run := headlesspoc.Run
+	if strings.HasPrefix(operation, "runtime-") {
+		run = headlesspoc.RuntimePhase
+	}
+	if err := run(ctx, dir, operation); err != nil {
 		message := C.CString(err.Error())
 		defer C.free(unsafe.Pointer(message))
 		return C.probeError(env, message)

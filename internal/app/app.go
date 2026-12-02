@@ -852,6 +852,10 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	return nil
 }
 
+var openGUIRuntime = func(_ *App, ctx context.Context, cfg core.Config) (*core.Runtime, error) {
+	return core.OpenRuntime(ctx, "gui", cfg)
+}
+
 func (a *App) startBackend(ctx context.Context) error {
 	a.backendStartupMu.Lock()
 	stopped, complete, startupErr := a.backendStopped, a.backendStartupComplete, a.backendStartupErr
@@ -878,7 +882,7 @@ func (a *App) startBackend(ctx context.Context) error {
 		}
 	}
 
-	owner, err := core.OpenRuntime(a.ctx, "gui", core.Config{
+	owner, err := openGUIRuntime(a, a.ctx, core.Config{
 		Events: runtimeEventSink{app: a},
 		Warnf: func(format string, args ...any) {
 			fmt.Printf(format, args...)

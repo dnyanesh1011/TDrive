@@ -14,7 +14,7 @@ android {
         applicationId "com.jeetraj.tdrive"
         minSdk 21
         targetSdk 35
-        if (project.hasProperty('headlessPoc')) {
+        if (project.hasProperty('headlessPoc') || project.hasProperty('runtimeProbe')) {
             testInstrumentationRunner 'com.wails.app.HeadlessProbe'
         }
         versionCode Integer.parseInt(System.getenv("ANDROID_VERSION_CODE") ?: "1")
@@ -59,7 +59,9 @@ android {
         }
         debug {
             debuggable true
-            if (project.hasProperty('headlessPoc')) {
+            if (project.hasProperty('runtimeProbe')) {
+                applicationIdSuffix '.runtimeprobe'
+            } else if (project.hasProperty('headlessPoc')) {
                 applicationIdSuffix '.headlessprobe'
             }
         }
@@ -72,6 +74,9 @@ android {
 
     // Source sets configuration
     sourceSets {
+        if (project.hasProperty('runtimeProbe')) {
+            debug.manifest.srcFile 'src/runtimeProbe/AndroidManifest.xml'
+        }
         main {
             // JNI libraries are in jniLibs folder
             jniLibs.srcDirs = ['src/main/jniLibs']
