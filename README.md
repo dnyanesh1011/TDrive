@@ -1,395 +1,192 @@
-<p align="center">
-  <img src="assets/tdrive-banner-loop-main.gif" alt="TDrive: your Telegram-powered drive" width="100%">
-</p>
+<div align="center">
 
-<h1 align="center">TDrive</h1>
+# TDrive
 
-<p align="center">
-  <a href="https://github.com/jeetrex17/TDrive/releases/latest"><img src="https://img.shields.io/github/v/release/jeetrex17/TDrive?style=flat-square&color=0e6ba8" alt="Latest release"></a>
-  <a href="https://github.com/jeetrex17/TDrive/actions/workflows/ci.yml"><img src="https://github.com/jeetrex17/TDrive/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/jeetrex17/TDrive?style=flat-square&color=0e6ba8" alt="License"></a>
-  <a href="https://github.com/jeetrex17/TDrive/releases"><img src="https://img.shields.io/github/downloads/jeetrex17/TDrive/total?style=flat-square&color=0e6ba8" alt="Downloads"></a>
-</p>
+**Telegram-backed storage, engineered for recoverability.**
 
-<p align="center">
-  <strong>Your files, organized around your own Telegram account.</strong>
-</p>
+A cross-platform file management application combining Telegram-backed storage, rebuildable local state, encrypted media backup and experimental headless Android execution.
 
-<p align="center">
-  A desktop and mobile file manager with media streaming, encrypted photo and video backup, shared drives, and a scriptable CLI.
-</p>
+![Go](https://img.shields.io/badge/Go-00ADD8?style=flat-square&logo=go&logoColor=white)
+![Wails](https://img.shields.io/badge/Wails_v3-DF0000?style=flat-square)
+![Telegram](https://img.shields.io/badge/Telegram_API-26A5E4?style=flat-square&logo=telegram&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Android](https://img.shields.io/badge/Android_JNI-3DDC84?style=flat-square&logo=android&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-238636?style=flat-square)
+![Status](https://img.shields.io/badge/Android_extensions-Experimental-D97706?style=flat-square)
 
-<p align="center">
-  <a href="https://github.com/jeetrex17/TDrive/releases/latest"><strong>Download TDrive</strong></a>
-  &middot; <a href="#quick-start">Get started</a>
-  &middot; <a href="#features">Features</a>
-  &middot; <a href="#photo-and-video-backup">Photo backup</a>
-  &middot; <a href="#command-line-interface">CLI and agents</a>
-  &middot; <a href="#build-from-source">Build</a>
-</p>
+[Overview](#overview) · [Engineering](#engineering-highlights) · [Architecture](#architecture) · [Verification](#verification) · [Getting started](#getting-started)
+
+</div>
+
+## Overview
+
+TDrive organizes files, folders and media around a user's Telegram account. Instead of operating a dedicated remote storage server, it uses Telegram channels and document messages for storage, with a local SQLite projection providing a filesystem-like experience.
+
+This repository is an independently maintained continuation of [Jeetraj's original TDrive project](https://github.com/jeetrex17/TDrive), extended by [Dnyanesh Fulsundar](https://github.com/dnyanesh1011) with an emphasis on Android headless execution, runtime ownership, concurrency and backup recovery.
+
+The central engineering challenge is not simply uploading files: it is maintaining consistent local state and reliable transfer ownership when network requests fail, processes terminate, or multiple application entry points compete for the same resources.
 
 > [!IMPORTANT]
-> TDrive is an independent educational project and is not affiliated with Telegram. Use it responsibly and follow Telegram's terms. Do not treat Telegram or TDrive as the only copy of irreplaceable data.
+> TDrive is an educational project, not affiliated with Telegram. Follow Telegram's terms and maintain an independent copy of irreplaceable data.
 
-## Download
+## Product capabilities
 
-Download packages from [**GitHub Releases**](https://github.com/jeetrex17/TDrive/releases/latest), not from unofficial mirrors. Open the release's **Assets** list and choose the package for your device.
+The following capabilities originate from the upstream application unless explicitly identified as extensions.
 
-| Platform | App package | CLI | Distribution |
-| --- | --- | --- | --- |
-| macOS Apple silicon | `*-macos-arm64.zip` | `*-darwin-arm64-cli.tar.gz` | GitHub Releases |
-| Windows amd64 | `*-windows-amd64-setup.exe` or portable `.zip` | `*-windows-amd64-cli.zip` | GitHub Releases |
-| Linux amd64 | `*-x86_64.AppImage` | `*-linux-amd64-cli.tar.gz` | GitHub Releases |
-| Android ARM64 | `*-android-arm64.apk` when published | Not available | GitHub only, not the Play Store |
-| iOS | No public download yet | Not available | Source builds only |
-
-The Windows installer runs per user without administrator rights. The portable zip contains the same application without the installer.
-
-Linux AppImages require glibc 2.35 or newer (Ubuntu 22.04 or a compatible distribution). For the first upgrade from v2.0.0 or earlier, download `TDrive-v2.0.1-x86_64.AppImage` manually, make it executable, and launch it. Earlier versions' in-app updater expects the old filename; v2.0.1 recognizes the new name for subsequent updates. Your existing account and drive data are retained.
-
-### Android installation
-
-1. Download the signed ARM64 APK from a release that includes it.
-2. Open the APK and allow installation from your browser or file manager if Android asks.
-3. Install TDrive, then follow [Quick start](#quick-start).
-
-Updates are manual: download a newer APK from GitHub and install it over the existing release build. Official release updates use the same signing certificate.
-
-<details>
-<summary><strong>macOS first-launch warning</strong></summary>
-
-TDrive is not notarized by Apple. If macOS cannot verify the developer, proceed only after checking that you downloaded the app from this repository's releases and trust it.
-
-1. Try opening TDrive and dismiss the warning.
-2. Open **System Settings > Privacy & Security**.
-3. Under **Security**, select **Open Anyway**.
-4. Authenticate and confirm **Open**.
-
-This adds an exception for the app; it does not require disabling Gatekeeper. See [Apple's explanation of these warnings](https://support.apple.com/en-gb/102445).
-
-<p align="center">
-  <img src="notopen_mac_err.png" alt="macOS cannot verify the TDrive developer" width="45%">
-  <img src="fix_open_err_mac.png" alt="Open Anyway in macOS Privacy & Security" width="45%">
-</p>
-
-</details>
-
-## Quick start
-
-1. Install the app for your platform.
-2. Create your own Telegram **API ID** and **API hash** at [my.telegram.org/apps](https://my.telegram.org/apps). Telegram provides [setup instructions](https://core.telegram.org/api/obtaining_api_id).
-3. Enter those credentials in TDrive's setup screen.
-4. Sign in with your phone number, Telegram login code, and 2FA password if enabled.
-5. Choose the Telegram channel containing your existing **My Drive**, or create a new empty drive if this is your first setup.
-6. Upload a file, create a folder, open the gallery, or join a shared drive.
-
-TDrive stores your API credentials locally; it does not ship a shared project-wide Telegram credential. Keep the API hash, login session, and vault password private.
-
-**Already use TDrive on another device?** Sign into the same Telegram account and select the same personal-drive channel. If encryption is configured, unlock it with your existing vault password. A new device does not need a new encryption password for that drive.
-
-## Usage statistics and privacy
-
-TDrive builds with usage reporting enabled show a notice before sending their first report. Reports measure daily active installations, setup and return rates, aggregate upload and download counts and sizes, streaming time, and features used. A phone and a computer count separately. Transfer sizes and streaming time are rounded on the device, and the reporting token changes each UTC day. The date used to measure Day 7 retention stays on the device.
-
-Reports go to Cloudflare Workers and D1. Cloudflare derives an approximate two-letter country code from the network request. TDrive's collector keeps the country code and does not store the IP address, Telegram identity, filenames, per-file sizes, file contents, or precise location. The app continues to work if the collector is unavailable.
-
-Detailed daily reports expire from the live database within 72 hours after the reporting day. Cloudflare recovery history may hold deleted rows for up to seven additional days. Aggregate statistics are kept for up to 12 months, with small groups hidden in dashboard breakdowns. Builds without a configured endpoint, including iOS, send no reports.
-
-## Screenshots
-
-<table>
-  <tr>
-    <td width="33%"><img alt="Media gallery" src="assets/screenshot-gallery.png"></td>
-    <td width="33%"><img alt="Photo viewer" src="assets/screenshot-viewer.png"></td>
-    <td width="33%"><img alt="Encrypted photo unlock" src="assets/screenshot-unlock.png"></td>
-  </tr>
-  <tr>
-    <td align="center">Gallery</td>
-    <td align="center">File viewer</td>
-    <td align="center">Encrypted file unlock</td>
-  </tr>
-</table>
-
-## Features
-
-### Store and organize
-
-- A private **My Drive** plus collaborative shared drives.
-- Nested folders with rename, move, drag-and-drop, search, and delete.
-- Files larger than 2 GB, automatically split across Telegram messages and presented as one file.
-- Recursive folder downloads with transactional publishing to the destination.
-- Light and dark themes on desktop and mobile.
-
-### Import and transfer
-
-- Upload files or whole folders from the desktop app or CLI.
-- Import `.zip`, `.tar`, and `.tar.gz` archives, with optional extraction.
-- Drop files and folders from the operating system directly into TDrive.
-- Concurrent uploads, cancellable transfers, progress, speed, and resilient retries.
-- Individual unencrypted file uploads larger than 2 GB can resume from confirmed Telegram parts on desktop, Android, and iOS. TDrive verifies the original file before continuing, retries after a connection interruption, and checks an uncertain final publish before retrying it. On phones, the source is kept in app storage until the upload finishes or is discarded; iOS continues when the app is active again. Smaller, encrypted, and folder-import uploads keep their existing behavior.
-
-### Preview and stream
-
-- Browse photos in a drive-wide gallery.
-- Preview images, PDF, text, code, audio, and video without leaving the app.
-- Stream media directly from Telegram, including encrypted personal-drive media.
-- Desktop mpv playback for formats the system webview cannot decode, including MKV and HEVC.
-- Audio-track, subtitle, playback-speed, picture-fit, and subtitle-appearance controls.
-- Drag or swipe the video timeline to seek. Playback position is saved locally so reopening a class continues where you left off. A progress bar shows how much you have watched on Media thumbnails and below video names in My Drive.
-- On mobile, swipe the left side for brightness. Swipe the right side for volume on Android or to open the native volume slider on iOS. The rotate button switches portrait and landscape.
-- **Media** groups photos and videos together. Available codecs and playback controls depend on the platform and player.
-
-### Back up photos and videos
-
-- Encrypted backup to **My Drive** from selected desktop folders or folders on Android device storage.
-- A persistent queue with pause, resume, retries, and upload progress.
-- Original files stay on your device. See [Photo and video backup](#photo-and-video-backup) for permissions and background limits.
-
-### Share and collaborate
-
-- Shared drives backed by Telegram megagroups.
-- Instant-join or approval-required invite links.
-- Join-request approval and uploader attribution inside TDrive.
-- Collaborative file and folder organization for drive members.
-
-### Mount and automate
-
-- Mount TDrive in Finder, Explorer, or a Linux file manager through a private local WebDAV endpoint.
-- Personal drives are read/write, including encrypted content; shared drives are read-only.
-- Use the CLI for terminal workflows, scripts, imports, vault access, synchronization, and mounts.
-- Interrupted personal-drive writes are journaled and recovered safely.
-
-### Protect and recover
-
-- Optional client-side XChaCha20-Poly1305 encryption for personal-drive file contents.
-- Live synchronization while Telegram activity arrives.
-- Local SQLite state can be rebuilt from Telegram history after cache or configuration loss.
-
-<details>
-<summary><strong>Desktop keyboard navigation</strong></summary>
-
-- **Alt + Up** (or **Cmd + Up** on macOS) opens the parent folder, including from an empty folder or the toolbar. On Windows and Linux, **Backspace** does the same.
-- **Alt + Left / Alt + Right** (or **Cmd + [ / Cmd + ]** on macOS) go back and forward through the folders you visited in the current drive.
-- **Ctrl/Cmd + L** turns the folder path into a text field, as does a click beside it. Type or paste a path such as `/Projects/2026` and press **Enter** to go there; a file's path opens its folder with the file selected. **Escape** puts the path back.
-- **Ctrl/Cmd + F** focuses file search.
-- **F5** or **Ctrl/Cmd + R** refreshes the current view without reloading the app.
-- **Ctrl/Cmd + A** selects all rows in the current file list.
-- **Up/Down/Home/End** move focus in the file grid.
-- **Space** selects or toggles a row; **Shift + Space** selects a range.
-- **Enter** opens a folder, previews a file, or downloads it when no preview is available.
-- **Right** enters row actions; **Left** or **Escape** returns to the row.
-- **F2** renames the focused item; **Delete** (the Delete key on a Mac keyboard) opens its delete confirmation.
-- **Menu** or **Shift + F10** opens the focused row's action menu.
-- Dialogs keep focus inside the active dialog and restore it when closed.
-
-</details>
-
-## Photo and video backup
-
-Open **Photo & video backup** from the desktop account menu or the Android **Account** tab. Choose your folders and start backup. Files go into `Photo backup / <device> / <source>` inside **My Drive**, under your selected destination parent if configured.
-
-| Device | Sources |
+| Area | Capabilities |
 | --- | --- |
-| Desktop | Selected local folders, including subfolders |
-| Android | Permitted photos and videos in selected folders on device storage |
-| iOS source build | Backup source selection is not available |
+| Storage | Personal and shared drives, nested folders, search, rename, move and delete |
+| Transfers | Concurrent uploads, cancellation, retries, multipart files and selected resumable uploads |
+| Media | Gallery, file previews, streaming and native desktop mpv playback |
+| Backup | Encrypted photo and video backup, persistent queue and confirmed-upload tracking |
+| Recovery | Rebuildable SQLite projection from Telegram history |
+| Automation | Desktop CLI, local daemon, structured JSON commands and WebDAV mounting |
+| Android extensions | Experimental headless JNI execution, shared runtime ownership and durable job recovery probes |
 
-Backup is encrypted and personal-drive-only. It reuses your drive's existing vault: unlock it with the same password used on your other devices. If that drive has no vault yet, TDrive asks you to set one up.
+## Engineering highlights
 
-Backup never deletes device originals. Removing a source does not delete files already uploaded to TDrive. Pause, queue state, and confirmed uploads are remembered across restarts.
+### Storage and synchronization — upstream foundation
 
-Mobile permissions determine which media TDrive can see. Discovery runs while the app is active; an in-flight upload may continue with a native background allowance. Backup is not a continuously scheduled uploader and cannot continue after the app process is terminated. Keep the app open for the initial backup of a large library.
+- Telegram document messages hold file bodies; large files are represented by multiple immutable parts.
+- `TDX1` metadata messages represent filesystem operations, policies and encryption information.
+- SQLite provides a local projection that can be rebuilt by replaying Telegram history.
+- Transfer cancellation, retries and supported multipart resume workflows handle interrupted operations.
+- Client-side XChaCha20-Poly1305 encryption protects personal-drive file contents, with explicit metadata and shared-drive limitations.
 
-For the detailed recovery, staging, and platform limits, see the [backup documentation](backend/photobackup/README.md).
+### Headless Android execution — redevelopment
 
-## How it works
+- Added a synthetic JNI entry point to exercise Go backup logic without starting an Activity or WebView.
+- Established an Android instrumentation workflow for testing headless execution in separate processes.
+- Exercised completion, cancellation before sending, duplicate prevention and interrupted-job recovery using synthetic fixtures.
+- Kept experimental validation separate from live Telegram backup operations.
 
-1. **My Drive** is a private Telegram channel owned by you.
-2. **Shared drives** are Telegram megagroups whose members can collaborate.
-3. File bodies are sent as Telegram document messages. Large files use multiple immutable parts.
-4. Folders, moves, renames, deletes, policies, and encryption information are represented by small `TDX1|...` metadata messages.
-5. SQLite is a rebuildable local projection of that Telegram-backed state. TDrive replays Telegram history to synchronize or recover it.
+### Runtime ownership and concurrency — redevelopment
 
-> [!WARNING]
-> `TDX1|...` messages are part of the drive history. Do not edit or delete them in the Telegram app; doing so can damage or desynchronize the projected filesystem.
+- Centralized backend ownership to coordinate foreground and headless consumers.
+- Introduced runtime guards and shared backup-ledger ownership to reduce competing access to persistent state.
+- Validated foreground-first and headless-first acquisition scenarios against shared local state.
+- Exercised cancellation and draining, durable claims after process termination, and subsequent ownership reacquisition.
 
-## Privacy and encryption
+### Native build compatibility — redevelopment
 
-Manual uploads on **My Drive** can use client-side XChaCha20-Poly1305 encryption. Photo and video backup always uses encryption. TDrive encrypts file contents before sending them to Telegram and decrypts them after the correct vault password is entered.
+- Added explicit native linker alignment configuration for Android ARM64 builds.
+- Inspected packaged ELF load segments for 16 KiB alignment.
+- Distinguished static binary compatibility checks from actual execution on a 16 KiB-page device.
 
-Important limits:
+## Architecture
 
-- Encryption currently applies to personal-drive file contents, not shared drives.
-- File names, folder names, sizes, Telegram relationships, and operational metadata remain visible.
-- Encrypted streams detect modification and truncation, but the current format does not authenticate namespace/control metadata or bind an entire ciphertext object to one filename.
-- One vault password protects the encrypted personal files. It stays in memory only until the app or CLI daemon exits or the vault is locked.
-- Changing the password re-wraps the existing master key; it does not re-encrypt every stored file.
-- There is no password reset. The optional hint cannot decrypt content.
-
-## Shared drives
-
-Shared drives support file and folder upload, download, rename, move, and delete. Members can see who uploaded a file and can organize the shared namespace.
-
-Invite links should be treated like passwords. Use approval-required links when membership needs review, and revoke links that should no longer grant access.
-
-Deleting a shared folder also deletes its contained files after confirmation. Shared drives mount read-only even though they remain writable through the app and CLI.
-
-## Command-line interface
-
-The CLI is available for macOS, Linux, and Windows amd64. Most commands automatically start a local daemon that keeps the Telegram connection, sync state, and unlocked vault key warm between commands.
-
-The GUI and CLI daemon cannot use the same backend state simultaneously. Close the GUI before using CLI commands; the CLI reports this conflict instead of starting a second backend.
-
-### Install on macOS or Linux
-
-Download and extract the CLI archive for your platform. Open a terminal in the extracted `TDrive-...-cli` directory, then run:
-
-```bash
-./install-cli.sh
+```mermaid
+flowchart TD
+    UI[Wails desktop and mobile UI] --> CORE[Go application backend]
+    CLI[Desktop CLI and daemon] --> CORE
+    JNI[Experimental Android headless JNI] --> OWNER[Runtime ownership guard]
+    UI -. Android runtime path .-> OWNER
+    OWNER --> CORE
+    CORE --> FS[Filesystem and synchronization services]
+    CORE --> BACKUP[Backup queue and transfer services]
+    FS --> DB[(SQLite drive projection)]
+    BACKUP --> LEDGER[(Persistent backup state)]
+    FS --> TG[Telegram API]
+    BACKUP --> CRYPTO[Client-side content encryption]
+    CRYPTO --> TG
+    TG --> REMOTE[(Telegram channels and document messages)]
+    REMOTE -. History replay .-> FS
 ```
 
-Reload the shell if the installer updated its configuration, then set up and log in:
+This is a conceptual component diagram, not a literal call graph. The desktop GUI and CLI daemon are alternative owners of the same backend state, not unrestricted concurrent clients. The experimental Android ownership path coordinates foreground and headless consumers; a complete restartable native lifecycle remains under development.
 
-```bash
-tdrive version
-tdrive setup --api-id YOUR_ID --api-hash-stdin
-tdrive login +15551234567
-tdrive whoami
-tdrive ls
-```
+### Telegram as remote storage
 
-### Run on Windows
-
-Extract the `*-windows-amd64-cli.zip` release asset and run `tdrive.exe` from PowerShell:
-
-```powershell
-.\tdrive.exe setup --api-id YOUR_ID --api-hash-stdin
-.\tdrive.exe login +15551234567
-.\tdrive.exe whoami
-```
-
-### Common commands
-
-```bash
-tdrive drives
-tdrive drive use <name|id>
-tdrive ls -l
-tdrive mkdir -p /Photos
-tdrive put photo.jpg /Photos/
-tdrive get /Photos/photo.jpg .
-tdrive mkdir -p /Imports
-tdrive put --extract archive.zip /Imports/
-tdrive mv /old /new
-tdrive rm -r /folder
-tdrive sync
-tdrive rebuild
-tdrive unlock
-tdrive mount
-tdrive mount status
-tdrive mount stop
-```
-
-Folder and archive imports require the destination folder to exist. Single-file uploads can create or rename the final file path.
-
-Shared-drive commands include `drive create`, `drive link`, `drive join`, `drive requests`, `drive approve`, `drive deny`, and `drive leave`. Run `tdrive help` or `tdrive <command> --help` for the complete command reference.
-
-### Automation and agent use
-
-Start with the offline version and command manifest. Neither needs a daemon or Telegram connection. `tdrive commands --json` is the authoritative list of JSON-supported commands, flags, and mutation behavior.
-
-```bash
-tdrive version --json
-tdrive commands --json
-```
-
-After interactive setup and login, use JSON output and explicit drive IDs for scripts:
-
-```bash
-tdrive drives --json
-tdrive ls /Photos --drive-id 123456789 --json --non-interactive
-tdrive put photo.jpg /Photos/photo.jpg --drive-id 123456789 --json --non-interactive
-```
-
-Use the numeric drive ID returned by `tdrive drives --json`, replacing the example ID above. Drive-scoped JSON commands require `--drive-id` and canonical absolute remote paths. They do not change the daemon's shared active drive or working directory, so concurrent scripts can target different drives safely. Human-readable output remains the default; `--json` (or `--output json`) is opt-in and rejects unsupported commands.
-
-<details>
-<summary><strong>JSON contract, exit codes, and automation limits</strong></summary>
-
-Each successful JSON command writes one schema-versioned object to stdout (`schema_version`, `ok`, `command`, `data`), with no progress text. An error writes one object to stderr (`schema_version`, `ok: false`, `error` with `code`, `message`, `retryable`, and optional `hint`). Branch on `error.code`, not the message.
-
-| Exit code | Meaning |
+| Component | Responsibility |
 | --- | --- |
-| `0` | Success |
-| `1` | Other operation failure |
-| `2` | Invalid or unsupported command |
-| `3` | Required input or authentication |
-| `4` | Not found |
-| `5` | Conflict or required confirmation |
-| `6` | Timeout or unavailability |
+| Personal drive | Private Telegram channel owned by the user |
+| Shared drive | Telegram megagroup supporting collaborative organization |
+| Document messages | File payloads and multipart storage |
+| Metadata messages | Logical namespace and filesystem operations |
+| SQLite projection | Local queryable representation of remote drive history |
+| Backup ledger | Persistent queue and recovery-related state |
 
-- `--non-interactive` never prompts. Vault unlock requires `--password-stdin` in JSON or non-interactive mode.
-- JSON `rm` and `rebuild` require `--yes`. Non-interactive text mode also requires it for destructive drive actions and full logout. There is no dry-run option.
-- JSON `put` accepts one regular local file. JSON `get` requires an explicit local file path and refuses to overwrite it unless `--yes` is given. The no-clobber check is best-effort, not atomic with other writers.
-- Interactive Telegram login is still required, and setup is text-only. `setup --api-id ID --api-hash-stdin` avoids putting the API hash in shell history or process arguments.
-- `--timeout 30s` bounds a daemon RPC after startup, not daemon startup itself.
-- `cat` emits raw file bytes and does not support JSON. It verifies downloads in a private temporary directory before writing them to stdout; a crash can leave plaintext there.
+Telegram history is the remote basis for rebuilding the drive projection. Do not manually edit or delete `TDX1` messages: doing so can damage filesystem consistency.
 
-</details>
+### Android runtime ownership
 
-## Desktop mount
+```mermaid
+flowchart LR
+    FG[Foreground application] --> GUARD[Shared runtime guard]
+    BG[Headless JNI probe] --> GUARD
+    GUARD --> RT[Backend runtime]
+    RT --> DB[(Shared projection and backup state)]
+    RT --> JOB[Backup execution]
+```
 
-Use **Mount** in the app, or close the GUI and run `tdrive mount`. TDrive starts a private localhost WebDAV endpoint and attaches the selected drive to the operating system until it is ejected.
+The ownership guard addresses competing initialization and access to persistent resources. Synthetic probes test ownership acquisition, cancellation and recovery independently of the graphical interface. This does not yet establish a production background scheduler or exactly-once remote delivery.
 
-If the selected encrypted drive is locked, the CLI prompts for its existing vault password and retries the mount. Scripts can supply the password through stdin with `tdrive mount --password-stdin --non-interactive`; mount start does not support JSON mode.
+## Technology stack
 
-- **macOS:** appears under **TDrive.localhost** in Finder's Locations sidebar; the personal volume is named **Tdrive personal**. The first mount asks for administrator permission to add a persistent loopback entry to `/etc/hosts`. Later mounts reuse it without prompting. Setup preserves unrelated entries and refuses conflicting mappings. If you use a system proxy, bypass `TDrive.localhost` so the drive connects directly.
-- **Windows:** defaults to drive `T:`. Choose another letter in **Settings → Mount**, or pass `--windows-drive` to `tdrive mount`. Windows WebDAV has a default 50,000,000-byte file-size limit that must be changed in the OS for larger files.
-- **Linux:** uses the active GIO/GVfs desktop session and requires the GVfs WebDAV backend, such as `gvfs-backends` on Debian or Ubuntu.
+| Layer | Technology |
+| --- | --- |
+| Backend | Go |
+| Application shell | Wails v3, pinned CLI v3.0.0-beta.22 |
+| Frontend | Web frontend, Node.js 22, npm |
+| Remote storage | Telegram API |
+| Local persistence | SQLite |
+| Native Android | Java, JNI, Gradle, Android SDK and NDK |
+| Encryption | XChaCha20-Poly1305 |
+| Media and integration | mpv, WebDAV, desktop CLI and daemon |
+| Quality | Go tests and race detector, Android instrumentation, frontend tests, Playwright |
 
-Personal-drive mounts support create, replace, rename, move, and delete. Encrypted writes are staged as ciphertext before Telegram commit. Encrypted uploads require a known content length. Shared-drive mounts remain read-only.
+## Verification
 
-Linux mount behavior depends on the desktop's GIO/GVfs integration and should still be treated as beta.
+The following are historical development results from the Android engineering work, not live CI results or release certification. Test groups may overlap across milestones.
 
-## Known limitations
+| Verification | Recorded result |
+| --- | --- |
+| Baseline Android ARM64 debug build | Built successfully |
+| Baseline Go test suites | 3 suites passed |
+| Android JVM tests | 16 passed |
+| Frontend Vitest tests | 81 passed |
+| Chromium backup tests | 11 passed |
+| Headless JNI physical-device runs | 4 separate-process runs validated |
+| Shared runtime ownership tests | Passed with Go race detector |
+| Android runtime probes | Foreground-first and headless-first scenarios validated |
+| Native ELF load alignment | 0x4000 (16 KiB) inspected |
 
-- TDrive depends on Telegram availability, account access, API behavior, and rate limits.
-- It is not a substitute for keeping an independent backup of important files.
-- Shared-drive mounts are read-only.
-- The Windows CLI is a portable beta without an installer or background system service.
-- Desktop folder imports create a separate copy by default. Choose **Merge matching folders** during import to add files to existing folders and decide how to handle matching filenames. A merge runs once.
-- `tdrive cat` may stage decrypted content in a temporary file before writing it to standard output.
-- Mobile backup stages originals locally, requires available device storage, and rejects resources larger than 4 GiB. It cannot keep running after the app process is terminated.
-- Backup does not deduplicate content across devices or mirror cloud albums. Album and whole-library backup sources are not available.
-- iOS can be built from source but has no public App Store, TestFlight, or installable release download yet.
+Physical-device probes were performed on a OnePlus 15R. The device used 4 KiB memory pages, so the alignment inspection is not proof of execution on a 16 KiB-page device.
 
-## Build from source
+The merged implementation requires integrated regression verification; no passing CI status is claimed for the merge. Synthetic recovery tests do not establish uninterrupted real-account backup or production reliability.
 
-Use the Go version declared in [go.mod](go.mod), Node.js 22 with npm, and the pinned Wails v3 CLI below. Install the native dependencies for your platform first; see the [build guide](build/README.md) and [Wails installation guide](https://v3.wails.io/getting-started/installation/).
+## Getting started
 
-Run these commands from the repository root:
+### Prerequisites
+
+- Git and the Go version declared in [go.mod](go.mod).
+- Node.js 22 and npm.
+- Wails v3 and platform-specific native build dependencies.
+- Android SDK, NDK and compatible Java tooling for Android development.
+- A personal Telegram API ID and API hash for live-account usage only.
+
+### Build from source
 
 ```bash
+git clone https://github.com/dnyanesh1011/TDrive.git
+cd TDrive
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.22
-
-# Dependencies and embedded frontend
 npm --prefix frontend ci
 npm --prefix frontend run build
-
-# CLI
-go build -o build/bin/tdrive ./cmd/tdrive
-
-# Desktop development/build
 wails3 dev
-wails3 task build      # binary only, into build/bin
-wails3 task package    # + platform packaging (.app / NSIS installer / AppImage)
 ```
 
-Android and iOS build commands are in the [mobile build guide](build/README.md#mobile).
+Build the desktop application or CLI:
 
-<details>
-<summary><strong>Run checks and tests</strong></summary>
+```bash
+wails3 task build
+wails3 task package
+go build -o build/bin/tdrive ./cmd/tdrive
+```
 
-After installing the platform build dependencies, run from the repository root:
+See the [build guide](build/README.md) for platform dependencies and [mobile build instructions](build/README.md#mobile). On Linux, use the documented GTK3 build configuration.
+
+### Run verification
 
 ```bash
 go test ./...
@@ -398,73 +195,60 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run lint
 npm --prefix frontend run test:coverage
 npm --prefix frontend run build
-bash scripts/test-android-version-code.sh
-bash scripts/test-android-signer-digests.sh
 ```
 
-On Linux, add `-tags=gtk3` to Go build, test, and vet commands to match this project's desktop configuration.
+Run the Android-specific probes using the relevant development documentation and instrumentation configuration in the source tree. Native prerequisites are required; these commands are inherited from upstream and have not been rerun for this README.
 
-Browser tests run from `frontend/`:
+### Connect a Telegram account
 
-```bash
-npx playwright install --with-deps chromium webkit
-npm run test:e2e
-npx playwright test --config playwright.gallery-webkit.config.ts
+Create personal API credentials at [my.telegram.org/apps](https://my.telegram.org/apps), enter them in the application setup screen, authenticate and select or create a personal-drive channel. Never publish API hashes, login sessions, vault passwords or private databases. Use synthetic fixtures for experimental runtime validation.
+
+For original application downloads and usage documentation, see the [upstream project](https://github.com/jeetrex17/TDrive). Upstream releases are not builds of this redevelopment.
+
+## Repository structure
+
+```text
+backend/           Go services, persistence and transfer logic
+build/             Platform build configuration and native integration
+cmd/               Desktop command-line entry points
+frontend/          Application presentation layer
+internal/          Application integration and headless experiments
+internal/headlesspoc/  Synthetic Android headless execution probes
+docs/              Architecture and engineering documentation
+scripts/           Build and verification tooling
+assets/            Application media and visual assets
+infra/             Infrastructure configuration
 ```
 
-</details>
+## Security and operational boundaries
 
-Native playback packaging is handled by the scripts under `scripts/` and the release workflow. When a bundled runtime is unavailable, TDrive can fall back to `mpv` from `PATH`; `TDRIVE_MPV_BIN` overrides that binary.
+- Personal-drive content encryption does not conceal filenames, folder names, sizes or all operational metadata.
+- Shared-drive contents do not receive the same personal-drive encryption guarantees.
+- Telegram availability, account access and rate limits remain external dependencies.
+- The upstream application may include usage reporting when configured with a collector endpoint; review the configuration and [upstream privacy documentation](https://github.com/jeetrex17/TDrive#usage-statistics-and-privacy) before using a live account.
+- Local credentials, sessions, backup databases and signing keys must remain outside public version control.
+- Mobile backup requires local staging capacity and appropriate permissions. Existing upstream backup cannot continue after process termination.
 
-<details>
-<summary><strong>Local data locations</strong></summary>
+## Project status
 
-Desktop persistent files live in the operating system's user-config directory:
+**Experimental Android redevelopment — not production-qualified.**
 
-- macOS: `~/Library/Application Support/TDrive/`
-- Linux: `~/.config/TDrive/`
-- Windows: `%AppData%\TDrive\`
+Headless JNI probes, shared runtime ownership validation and native alignment work form the published engineering baseline. Restartable Android bridge and backend lifecycle management remain ongoing work and are not presented as completed functionality.
 
-Important files include:
+Remaining work includes integrated regression testing, lifecycle reattachment and shutdown validation, real-device 16 KiB-page testing, production scheduling and real-account backup qualification. No signed release or production reliability guarantee is made for this redevelopment.
 
-- `imp_config.json`: Telegram API ID and hash
-- `session.json`: Telegram login session
-- `config.json`: personal-drive channel configuration
-- `tdrive.db`: local projection, sync log, and encryption metadata
-- `photo-backup.db`: backup sources, settings, and queue
-- `cli.json`: CLI drive and working-directory state
-- `daemon.log`: CLI daemon log
-- `backend.lock`: prevents concurrent GUI and daemon ownership
+## Attribution and license
 
-The Unix daemon socket is runtime-only under `$XDG_RUNTIME_DIR` or `/tmp/tdrive-<uid>`. Windows uses a per-user named pipe restricted to the current Windows SID.
+- **Original project:** [Jeetraj (jeetrex17)](https://github.com/jeetrex17) — [TDrive upstream repository](https://github.com/jeetrex17/TDrive).
+- **Android and backend redevelopment:** [Dnyanesh Fulsundar](https://github.com/dnyanesh1011).
+- **Original contributors:** All original commit authors and their Git history are retained.
 
-Mobile builds use app-private storage. Configuration and session files contain sensitive account data; do not attach them to public bug reports.
+TDrive is distributed under the [MIT License](LICENSE). The original copyright and license notices are preserved. This independent repository is derived from the upstream project and does not claim authorship of its original implementation.
 
-</details>
+---
 
-## Project background
+<div align="center">
 
-TDrive began as my first Go project and a way to learn Go, Wails, and Telegram APIs. I used AI to help with frontend styling, planning, and some implementation areas where the Telegram documentation was difficult, while focusing my learning on the Go and Telegram side.
+**TDrive — recoverable state, coordinated execution.**
 
-## Releases and support
-
-- [Latest release](https://github.com/jeetrex17/TDrive/releases/latest)
-- [All release notes](https://github.com/jeetrex17/TDrive/releases)
-- [Telegram community](https://t.me/Tdrive_community): questions, feedback, and discussion
-- [Report a problem](https://github.com/jeetrex17/TDrive/issues)
-
-For bug reports, include the TDrive version, operating system, expected behavior, and steps to reproduce. Redact API hashes, passwords, session data, private filenames, and invite links from logs and screenshots.
-
-## Star history
-
-<a href="https://www.star-history.com/?repos=jeetrex17%2FTDrive&type=date">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=jeetrex17/TDrive&type=date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=jeetrex17/TDrive&type=date" />
-    <img alt="TDrive GitHub star history" src="https://api.star-history.com/chart?repos=jeetrex17/TDrive&type=date" />
-  </picture>
-</a>
-
-## License
-
-TDrive is licensed under the [MIT License](LICENSE).
+</div>
