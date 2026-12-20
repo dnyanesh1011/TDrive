@@ -103,6 +103,8 @@ tasks:
 
         export CGO_ENABLED=1
         export GOOS=android
+        # NDK r26 links with 4 KiB LOAD alignment unless lld is told otherwise.
+        export CGO_LDFLAGS="${CGO_LDFLAGS:+$CGO_LDFLAGS }-Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384"
 
         mkdir -p {{.BIN_DIR}}
         mkdir -p build/android/app/src/main/jniLibs/$JNI_DIR

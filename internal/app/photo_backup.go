@@ -14,12 +14,9 @@ import (
 	"strconv"
 	"time"
 
-	"TDrive/backend"
 	"TDrive/backend/core"
 	"TDrive/backend/datadir"
 	"TDrive/backend/photobackup"
-
-	_ "modernc.org/sqlite"
 )
 
 const (
@@ -115,29 +112,12 @@ func (a *App) initPhotoBackup() error {
 	if err := os.RemoveAll(filepath.Join(cache, "photo-backup-desktop")); err != nil {
 		return fmt.Errorf("photo backup: clean interrupted staging: %w", err)
 	}
-	dir, err := datadir.Dir()
+	engine, err := a.backendRuntime.PhotoBackup(a.appContext())
 	if err != nil {
-		return err
-	}
-	db, err := sql.Open("sqlite", filepath.Join(dir, "photo-backup.db"))
-	if err != nil {
-		return err
-	}
-	if err := backend.TuneSQLite(db); err != nil {
-		db.Close()
-		return err
-	}
-	engine, err := photobackup.Open(db, photobackup.Options{})
-	if err != nil {
-		db.Close()
-		return err
-	}
-	if err := engine.Migrate(a.appContext()); err != nil {
-		db.Close()
 		return err
 	}
 	a.photoBackupMu.Lock()
-	a.photoBackupDB, a.photoBackup = db, engine
+	a.photoBackup = engine
 	a.photoBackupWaiters = make(map[string]chan photoBackupMaterialization)
 	a.photoBackupAdapters = make(map[string]*photobackup.LocalFolderAdapter)
 	a.photoBackupClosed = false
@@ -548,7 +528,16 @@ func (a *App) startPhotoBackup() error {
 		a.photoBackupMu.Unlock()
 		return nil
 	}
-	ctx, cancel := context.WithCancel(a.appContext())
+	parent := a.appContext()
+	var release func()
+	if a.backendRuntime != nil {
+		parent, release, err = a.backendRuntime.BeginBackup(parent)
+		if err != nil {
+			a.photoBackupMu.Unlock()
+			return err
+		}
+	}
+	ctx, cancel := context.WithCancel(parent)
 	a.photoBackupRunID++
 	a.photoBackupRerun = false
 	runID := a.photoBackupRunID
@@ -564,6 +553,9 @@ func (a *App) startPhotoBackup() error {
 				a.photoBackupCancel = nil
 				a.photoBackupDone = nil
 				a.photoBackupRerun = false
+			}
+			if release != nil {
+				release()
 			}
 			a.photoBackupMu.Unlock()
 			close(done)
@@ -691,15 +683,17 @@ func (a *App) closePhotoBackup() {
 	a.photoBackupMu.Unlock()
 	a.stopPhotoBackup()
 	a.photoBackupMu.Lock()
-	stop, db := a.photoBackupStop, a.photoBackupDB
-	a.photoBackupStop, a.photoBackupDB, a.photoBackup = nil, nil, nil
+	stop := a.photoBackupStop
+	a.photoBackupStop, a.photoBackup = nil, nil
 	a.photoBackupAdapters = nil
 	a.photoBackupMu.Unlock()
 	if stop != nil {
 		close(stop)
 	}
-	if db != nil {
-		_ = db.Close()
+	if a.backendRuntime != nil {
+		if err := a.backendRuntime.ClosePhotoBackup(); err != nil {
+			slog.Warn("photo backup: close ledger", "error", err)
+		}
 	}
 }
 
